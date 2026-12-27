@@ -1,5 +1,7 @@
 # age
 
+> Fork of [dariogriffo/age-debian](https://github.com/dariogriffo/age-debian) (MIT); the original packaging is by Dario Griffo. Served at [deb.gaofn.xyz](https://deb.gaofn.xyz) for Debian 12 (bookworm) and 13 (trixie).
+
 **Simple, modern and secure file encryption.**
 
 ```sh

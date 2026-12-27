@@ -1,13 +1,15 @@
-![GitHub Release](https://img.shields.io/github/v/release/dariogriffo/age-debian)
-![GitHub Release Date](https://img.shields.io/github/release-date/dariogriffo/age-debian)
+![GitHub Release](https://img.shields.io/github/v/release/gaofengnan/age-debian)
+![GitHub Release Date](https://img.shields.io/github/release-date/gaofengnan/age-debian)
 
 <img src="age-logo.png" alt="age" width="260" align="right">
 
 # age for Debian and Ubuntu
 
+> Fork of [dariogriffo/age-debian](https://github.com/dariogriffo/age-debian) (MIT); the original packaging is by Dario Griffo. Served at [deb.gaofn.xyz](https://deb.gaofn.xyz) for Debian 12 (bookworm) and 13 (trixie).
+
 This repository contains build scripts that produce **unofficial** Debian and
 Ubuntu packages (`.deb`) of the latest [age](https://github.com/FiloSottile/age)
-release, hosted at [deb.griffo.io](https://deb.griffo.io).
+release, hosted at [deb.gaofn.xyz](https://deb.gaofn.xyz).
 
 age is a simple, modern and secure file encryption tool: small explicit
 keys, post-quantum security, no config options and UNIX-style
@@ -65,8 +67,9 @@ recipients by 1.4.0.
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://deb.griffo.io/EA0F721D231FDD3A0A17B9AC7808B4DD62C41256.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/deb.griffo.io.gpg
-echo "deb [signed-by=/etc/apt/keyrings/deb.griffo.io.gpg] https://deb.griffo.io/apt $(lsb_release -sc 2>/dev/null) main" | sudo tee /etc/apt/sources.list.d/deb.griffo.io.list
+sudo curl -fsSL https://deb.gaofn.xyz/deb.gaofn.xyz.gpg -o /etc/apt/keyrings/deb.gaofn.xyz.gpg
+sudo curl -fsSL https://deb.gaofn.xyz/deb.gaofn.xyz.sources -o /etc/apt/sources.list.d/deb.gaofn.xyz.sources
+# Debian 12 (bookworm): fetch deb.gaofn.xyz-bookworm.sources instead
 sudo apt update
 sudo apt install age
 ```
@@ -74,7 +77,7 @@ sudo apt install age
 ### Manual installation
 
 1. Download the `.deb` for your architecture from the
-   [Releases](https://github.com/dariogriffo/age-debian/releases) page.
+   [Releases](https://github.com/gaofengnan/age-debian/releases) page.
 2. Install it:
 
 ```sh

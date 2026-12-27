@@ -10,7 +10,7 @@
 # upstream's .proof files. The man pages are not in the tarball: they come
 # from doc/*.1 at the release tag.
 #
-# Produces: age_<ver>-<build>~griffo_<arch>.deb
+# Produces: age_<ver>-<build>~gaofn_<arch>.deb
 #
 # Usage: ./build_debian.sh <age_version> <build_version> [amd64|arm64|armhf|all]
 set -euo pipefail
@@ -69,8 +69,8 @@ build_architecture() {
         fi
     done
 
-    # One package for every suite; ~griffo keeps it below a distro's own build.
-    FULL_VERSION="${age_VERSION}-${BUILD_VERSION}~griffo_${build_arch}"
+    # One package for every suite; ~gaofn keeps it below a distro's own build.
+    FULL_VERSION="${age_VERSION}-${BUILD_VERSION}~gaofn_${build_arch}"
     echo "  Building $FULL_VERSION"
 
     docker build . -t "age-$build_arch" \
