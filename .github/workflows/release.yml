@@ -1,0 +1,167 @@
+name: Build age for Debian and Ubuntu
+
+on:
+  workflow_dispatch:
+    inputs:
+      age_version:
+        description: The age version to package (e.g. 1.4.0).
+        type: string
+        required: true
+      build_version:
+        description: The build (packaging) version.
+        type: string
+        required: true
+      architecture:
+        description: Architecture to build (amd64, arm64, armhf, or 'all')
+        type: choice
+        default: 'all'
+        options:
+          - 'all'
+          - 'amd64'
+          - 'arm64'
+          - 'armhf'
+
+permissions:
+  contents: write
+
+jobs:
+  build-age:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout age-debian
+        uses: actions/checkout@v4
+
+      - name: Validate upstream license permits paid distribution
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./validate_license.sh ${{ inputs.age_version }}
+
+      - name: Build age
+        run: ./build_debian.sh ${{ inputs.age_version }} ${{ inputs.build_version }} ${{ inputs.architecture }}
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: age_*.deb
+
+  # Install and run every package on the oldest and newest suites before
+  # anything is released, arm64 and armhf under emulation. Where the archive
+  # ships an older age, install that first so the test proves ours upgrades
+  # it in place (sid's own build of the same release sorts above ~griffo).
+  smoke:
+    name: Smoke test (${{ matrix.arch }}, ${{ matrix.image }})
+    needs: build-age
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.architecture == 'all' && '["amd64","arm64","armhf"]' || format('["{0}"]', inputs.architecture)) }}
+        image: ['ubuntu:jammy', 'debian:bookworm', 'ubuntu:resolute', 'debian:sid']
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: artifact
+          path: debs
+
+      - name: Set up QEMU
+        if: matrix.arch == 'arm64' || matrix.arch == 'armhf'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Install and run
+        run: |
+          case "${{ matrix.arch }}" in
+            arm64) platform=linux/arm64 ;;
+            armhf) platform=linux/arm/v7 ;;
+            *) platform=linux/amd64 ;;
+          esac
+          timeout 900 docker run --rm --platform "$platform" -v "$PWD/debs:/debs:ro" ${{ matrix.image }} bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            deb=$(ls /debs/age_*_${{ matrix.arch }}.deb)
+            ours=$(dpkg-deb -f "$deb" Version)
+            archive=$(apt-cache policy age | sed -n "s/ *Candidate: //p")
+            if [ -n "$archive" ] && [ "$archive" != "(none)" ] && dpkg --compare-versions "$archive" lt "$ours"; then
+              apt-get install -y -qq age >/dev/null
+              echo "archive age $archive installed first"
+            fi
+            apt-get install -y -qq "$deb" >/dev/null
+            [ "$(dpkg-query -W -f "\${Architecture}" age)" = "${{ matrix.arch }}" ]
+            [ "$(dpkg-query -W -f "\${Version}" age)" = "$ours" ]
+            [ "$(age --version)" = "v${{ inputs.age_version }}" ]
+            for b in age age-keygen age-inspect age-plugin-batchpass age-plugin-pq age-plugin-tag age-plugin-tagpq; do
+              dpkg -L age | grep -qx "/usr/bin/$b"; test -x "/usr/bin/$b"
+            done
+            for m in age age-keygen age-inspect age-plugin-batchpass; do
+              dpkg -L age | grep -qx "/usr/share/man/man1/$m.1.gz"   # Ubuntu images path-exclude man pages
+            done
+            cd "$(mktemp -d)"
+            head -c 100000 /dev/urandom > plain
+            # post-quantum (the default) and classic keys
+            age-keygen -o pq.key 2>/dev/null
+            grep -q "^AGE-SECRET-KEY-PQ-1" pq.key
+            age -r "$(age-keygen -y pq.key)" -o pq.age plain
+            age-inspect pq.age </dev/null | grep -q "post-quantum"
+            age -d -i pq.key pq.age | cmp - plain
+            age-keygen -pq=false -o x.key 2>/dev/null
+            age -a -r "$(age-keygen -y x.key)" plain 2>/dev/null > x.age
+            head -1 x.age | grep -qx -- "-----BEGIN AGE ENCRYPTED FILE-----"
+            age -d -i x.key x.age 2>/dev/null | cmp - plain
+            # non-interactive passphrase through the bundled plugin
+            export AGE_PASSPHRASE=griffo AGE_PASSPHRASE_WORK_FACTOR=10
+            age -e -j batchpass -o pass.age plain
+            age -d -j batchpass pass.age | cmp - plain
+            echo "ok on $(. /etc/os-release; echo $PRETTY_NAME) ${{ matrix.arch }}"'
+
+  build-src:
+    name: Build Source Packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout age-debian
+        uses: actions/checkout@v4
+
+      - name: Install dpkg-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev devscripts wget ca-certificates
+
+      - name: Build source packages
+        run: ./build_src.sh ${{ inputs.age_version }} ${{ inputs.build_version }}
+
+      - name: Upload Source Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-artifact
+          path: |
+            age_*.dsc
+            age_*.orig.tar.gz
+            age_*.debian.tar.xz
+
+  release-age:
+    name: Release age for Debian and Ubuntu
+    if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    needs: [build-age, smoke, build-src]
+    steps:
+      - name: Download binary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: artifact
+
+      - name: Download source artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: source-artifact
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          files: |
+            age_*.deb
+            age_*.dsc
+            age_*.orig.tar.gz
+            age_*.debian.tar.xz
+          name: ${{ inputs.age_version }}+${{ inputs.build_version }}
+          tag_name: ${{ inputs.age_version }}+${{ inputs.build_version }}
+          fail_on_unmatched_files: true

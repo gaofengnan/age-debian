@@ -1,0 +1,22 @@
+age (FULL_VERSION) stable; urgency=low
+
+  ## 1.4.0 (2026-12-01)
+
+  - age-keygen now generates post-quantum hybrid (ML-KEM-768 + X25519)
+    keys by default, and age warns on any use of legacy non-PQ keys.
+    Upstream advises generating new post-quantum keys and re-encrypting
+    files encrypted to legacy keys: https://age-encryption.org/pq-warning
+  - age1tag1/age1tagpq1 recipients now produce the p256tagv2 and
+    mlkem768p256tagv2 stanzas: hardware plugins must be updated to
+    decrypt files encrypted with this version.
+  - age-inspect recognises more plugin recipient types; age refuses to
+    write to the file it reads from stdin; armor and header hardening.
+
+  ## 1.3.0 (2025-12-27)
+
+  - Native post-quantum recipients (age1pq1...), the age-inspect tool,
+    built-in tagged recipients for hardware plugins, and the
+    age-plugin-batchpass plugin.
+
+  The complete upstream changelog lives at
+  https://github.com/FiloSottile/age/releases

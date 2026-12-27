@@ -1,0 +1,25 @@
+Package: age
+Version: age_VERSION-BUILD_VERSION~griffo
+Architecture: SUPPORTED_ARCHITECTURES
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Section: utils
+Priority: optional
+Homepage: https://age-encryption.org
+Description: simple, modern and secure file encryption tool
+ age encrypts files to small explicit keys, SSH keys or a passphrase, with
+ no config options and UNIX-style composability: it reads stdin, writes
+ stdout and armors to PEM with -a. age-keygen makes post-quantum hybrid
+ (ML-KEM-768 + X25519) key pairs by default, classic X25519 ones with
+ -pq=false; age-inspect shows an encrypted file's recipient types and size
+ breakdown without decrypting it.
+ .
+ Upstream's plugins are included: age-plugin-pq, age-plugin-tag and
+ age-plugin-tagpq (post-quantum and P-256 tagged recipients, for older age
+ implementations and hardware-held keys) and age-plugin-batchpass
+ (non-interactive passphrases from the environment, for scripts). Other
+ plugins such as age-plugin-yubikey are picked up from $PATH.
+ .
+ Upstream's static release binaries for every suite, shipped unmodified
+ so they still match upstream's published .proof files, with the man
+ pages. Same name as the age package in the Debian and Ubuntu archives:
+ it upgrades an older one in place.

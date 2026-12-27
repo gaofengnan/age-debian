@@ -1,0 +1,59 @@
+#!/usr/bin/make -f
+# Repackage upstream's static release build for the host architecture.
+# Nothing is compiled: the binaries come from age-v<ver>-linux-<arch>.tar.gz
+# of the release named in debian/changelog, the man pages from doc/ in the
+# orig tree (upstream's source at the same tag).
+
+include /usr/share/dpkg/architecture.mk
+
+AGE_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+
+UP_amd64 := amd64
+UP_arm64 := arm64
+UP_armhf := arm
+UP_HOST  := $(UP_$(DEB_HOST_ARCH))
+URL      := https://github.com/FiloSottile/age/releases/download/v$(AGE_VERSION)
+REL      := age-linux
+PKG      := debian/age
+BINARIES := age age-keygen age-inspect age-plugin-batchpass age-plugin-pq age-plugin-tag age-plugin-tagpq
+MANPAGES := age age-keygen age-inspect age-plugin-batchpass
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	@if [ -z "$(UP_HOST)" ]; then \
+		echo "Unsupported architecture $(DEB_HOST_ARCH): age-debian ships amd64, arm64 and armhf" >&2; \
+		exit 1; \
+	fi
+	mkdir -p $(REL)
+	wget -q "$(URL)/age-v$(AGE_VERSION)-linux-$(UP_HOST).tar.gz" -O $(REL).tar.gz
+	tar -xzf $(REL).tar.gz -C $(REL) --strip-components=1
+	for f in $(BINARIES); do \
+		test -f $(REL)/$$f || { echo "Unexpected tarball layout: age/$$f not found" >&2; exit 1; }; \
+	done
+	for m in $(MANPAGES); do \
+		test -f doc/$$m.1 || { echo "doc/$$m.1 missing from the source" >&2; exit 1; }; \
+	done
+
+override_dh_auto_install:
+	for f in $(BINARIES); do install -D -m 755 $(REL)/$$f $(PKG)/usr/bin/$$f; done
+
+override_dh_installman:
+	dh_installman $(foreach m,$(MANPAGES),doc/$(m).1)
+
+override_dh_auto_test:
+
+# Upstream's static Go binaries are shipped byte-for-byte (unstripped, so
+# they still match upstream's .proof files; dh_dwz aborts on Go binaries,
+# trap 2). No shared libraries, so no shlibs Depends.
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_auto_clean:
+	rm -rf $(REL) $(REL).tar.gz
